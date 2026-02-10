@@ -1,183 +1,573 @@
-# Anthropic Computer Use Demo
+# Computer Use Demo - FastAPI + Frontend
 
-> [!NOTE]
-> Now featuring support for the new Claude 4 models! The latest Claude Opus 4.5 (claude-opus-4-5-20251101) is now available, along with Claude Sonnet 4.5 (claude-sonnet-4-5-20250929), Claude Sonnet 4 (claude-sonnet-4-20250514), Claude Opus 4 (claude-opus-4-20250514), and Claude Haiku 4.5 (claude-haiku-4-5-20251001). These models bring next-generation capabilities with the updated str_replace_based_edit_tool that replaces the previous str_replace_editor tool. The undo_edit command has been removed in this latest version for a more streamlined experience.
+A web-based interface for Claude's computer use capabilities with persistent chat history and VNC desktop integration.
 
-> [!CAUTION]
-> Computer use is a beta feature. Please be aware that computer use poses unique risks that are distinct from standard API features or chat interfaces. These risks are heightened when using computer use to interact with the internet. To minimize risks, consider taking precautions such as:
->
-> 1. Use a dedicated virtual machine or container with minimal privileges to prevent direct system attacks or accidents.
-> 2. Avoid giving the model access to sensitive data, such as account login information, to prevent information theft.
-> 3. Limit internet access to an allowlist of domains to reduce exposure to malicious content.
-> 4. Ask a human to confirm decisions that may result in meaningful real-world consequences as well as any tasks requiring affirmative consent, such as accepting cookies, executing financial transactions, or agreeing to terms of service.
->
-> In some circumstances, Claude will follow commands found in content even if it conflicts with the user's instructions. For example, instructions on webpages or contained in images may override user instructions or cause Claude to make mistakes. We suggest taking precautions to isolate Claude from sensitive data and actions to avoid risks related to prompt injection.
->
-> Finally, please inform end users of relevant risks and obtain their consent prior to enabling computer use in your own products.
+## Features
 
-This repository helps you get started with computer use on Claude, with reference implementations of:
+- 🖥️ **VNC Desktop Integration** - Real-time virtual desktop viewing
+- 💬 **Persistent Chat History** - All conversations saved to SQLite database
+- 🔐 **Encrypted API Keys** - Secure storage of Anthropic API keys
+- 📝 **Session Management** - Create, load, and delete chat sessions
+- 🛠️ **Tool Execution** - Real-time tool use and results display
+- 🎨 **Modern UI** - Clean, responsive web interface
 
-- Build files to create a Docker container with all necessary dependencies
-- A computer use agent loop using the Claude API, Bedrock, or Vertex to access Claude Opus 4.5, Claude Sonnet 4.5, Claude Sonnet 4, Claude Opus 4, Claude Haiku 4.5, Claude 3.7 Sonnet, and Claude 3.5 Sonnet models
-- Anthropic-defined computer use tools
-- A streamlit app for interacting with the agent loop
+## Architecture
 
-Please use [this form](https://forms.gle/BT1hpBrqDPDUrCqo7) to provide feedback on the quality of the model responses, the API itself, or the quality of the documentation - we cannot wait to hear from you!
+### Backend (FastAPI)
+- **WebSocket Server** - Real-time bidirectional communication
+- **SQLite Database** - Persistent storage for sessions, messages, and tool executions
+- **Claude API Integration** - Handles AI model interactions
+- **VNC Manager** - Manages virtual desktop connections
 
-> [!IMPORTANT]
-> The Beta API used in this reference implementation is subject to change. Please refer to the [API release notes](https://docs.claude.com/en/release-notes/api) for the most up-to-date information.
+### Frontend (HTML/JavaScript)
+- **Single Page Application** - No framework dependencies
+- **WebSocket Client** - Real-time message streaming
+- **Session History** - Browse and load previous conversations
+- **VNC Viewer** - Embedded noVNC client
 
-> [!IMPORTANT]
-> The components are weakly separated: the agent loop runs in the container being controlled by Claude, can only be used by one session at a time, and must be restarted or reset between sessions if necessary.
+## File Structure
 
-## Quickstart: running the Docker container
+```
+.
+├── computer_use_demo/
+│   ├── __init__.py              # Package initialization
+│   ├── database.py              # SQLAlchemy models and database setup
+│   ├── encryption.py            # API key encryption/decryption
+│   ├── fastapi_app.py          # Main FastAPI application and WebSocket handler
+│   ├── loop.py                  # Claude API sampling loop
+│   ├── streamlit.py             # Model configurations (reused from original)
+│   ├── vnc_manager.py           # VNC connection management
+│   └── tools/                   # Computer use tools (bash, computer, edit, etc.)
+│       ├── base.py
+│       ├── bash.py
+│       ├── computer.py
+│       ├── edit.py
+│       └── ...
+├── frontend.html                # Web UI (single file)
+├── serve_frontend.py            # Simple HTTP server for frontend
+├── computer_use_demo.db         # SQLite database (auto-created)
+├── .encryption_key              # Encryption key (auto-generated)
+└── requirements.txt             # Python dependencies
 
-### Claude API
-
-> [!TIP]
-> You can find your API key in the [Claude Console](https://console.anthropic.com/).
-
-```bash
-export ANTHROPIC_API_KEY=%your_api_key%
-docker run \
-    -e ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY \
-    -v $HOME/.anthropic:/home/computeruse/.anthropic \
-    -p 5900:5900 \
-    -p 8501:8501 \
-    -p 6080:6080 \
-    -p 8080:8080 \
-    -it ghcr.io/anthropics/anthropic-quickstarts:computer-use-demo-latest
 ```
 
-Once the container is running, see the [Accessing the demo app](#accessing-the-demo-app) section below for instructions on how to connect to the interface.
+## Prerequisites
 
-### Bedrock
+- Python 3.11+
+- Anthropic API key
+- VNC server running (for desktop features)
 
-> [!TIP]
-> To use the new Claude 3.7 Sonnet on Bedrock, you first need to [request model access](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access-modify.html).
+## Installation
 
-You'll need to pass in AWS credentials with appropriate permissions to use Claude on Bedrock.
-You have a few options for authenticating with Bedrock. See the [boto3 documentation](https://boto3.amazonaws.com/v1/documentation/api/latest/guide/credentials.html#environment-variables) for more details and options.
+### Option 1: Local Installation
 
-#### Option 1: (suggested) Use the host's AWS credentials file and AWS profile
-
-```bash
-export AWS_PROFILE=<your_aws_profile>
-docker run \
-    -e API_PROVIDER=bedrock \
-    -e AWS_PROFILE=$AWS_PROFILE \
-    -e AWS_REGION=us-west-2 \
-    -v $HOME/.aws:/home/computeruse/.aws \
-    -v $HOME/.anthropic:/home/computeruse/.anthropic \
-    -p 5900:5900 \
-    -p 8501:8501 \
-    -p 6080:6080 \
-    -p 8080:8080 \
-    -it ghcr.io/anthropics/anthropic-quickstarts:computer-use-demo-latest
-```
-
-Once the container is running, see the [Accessing the demo app](#accessing-the-demo-app) section below for instructions on how to connect to the interface.
-
-#### Option 2: Use an access key and secret
+#### 1. Clone the repository
 
 ```bash
-export AWS_ACCESS_KEY_ID=%your_aws_access_key%
-export AWS_SECRET_ACCESS_KEY=%your_aws_secret_access_key%
-export AWS_SESSION_TOKEN=%your_aws_session_token%
-docker run \
-    -e API_PROVIDER=bedrock \
-    -e AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID \
-    -e AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY \
-    -e AWS_SESSION_TOKEN=$AWS_SESSION_TOKEN \
-    -e AWS_REGION=us-west-2 \
-    -v $HOME/.anthropic:/home/computeruse/.anthropic \
-    -p 5900:5900 \
-    -p 8501:8501 \
-    -p 6080:6080 \
-    -p 8080:8080 \
-    -it ghcr.io/anthropics/anthropic-quickstarts:computer-use-demo-latest
+git clone <your-repo-url>
+cd computer-use-demo
 ```
 
-Once the container is running, see the [Accessing the demo app](#accessing-the-demo-app) section below for instructions on how to connect to the interface.
-
-### Vertex
-
-You'll need to pass in Google Cloud credentials with appropriate permissions to use Claude on Vertex.
+#### 2. Install dependencies
 
 ```bash
-docker build . -t computer-use-demo
-gcloud auth application-default login
-export VERTEX_REGION=%your_vertex_region%
-export VERTEX_PROJECT_ID=%your_vertex_project_id%
-docker run \
-    -e API_PROVIDER=vertex \
-    -e CLOUD_ML_REGION=$VERTEX_REGION \
-    -e ANTHROPIC_VERTEX_PROJECT_ID=$VERTEX_PROJECT_ID \
-    -v $HOME/.config/gcloud/application_default_credentials.json:/home/computeruse/.config/gcloud/application_default_credentials.json \
-    -p 5900:5900 \
-    -p 8501:8501 \
-    -p 6080:6080 \
-    -p 8080:8080 \
-    -it computer-use-demo
+pip install -r computer_use_demo/requirements.txt
 ```
 
-Once the container is running, see the [Accessing the demo app](#accessing-the-demo-app) section below for instructions on how to connect to the interface.
-
-This example shows how to use the Google Cloud Application Default Credentials to authenticate with Vertex.
-You can also set `GOOGLE_APPLICATION_CREDENTIALS` to use an arbitrary credential file, see the [Google Cloud Authentication documentation](https://cloud.google.com/docs/authentication/application-default-credentials#GAC) for more details.
-
-### Accessing the demo app
-
-Once the container is running, open your browser to [http://localhost:8080](http://localhost:8080) to access the combined interface that includes both the agent chat and desktop view.
-
-The container stores settings like the API key and custom system prompt in `~/.anthropic/`. Mount this directory to persist these settings between container runs.
-
-Alternative access points:
-
-- Streamlit interface only: [http://localhost:8501](http://localhost:8501)
-- Desktop view only: [http://localhost:6080/vnc.html](http://localhost:6080/vnc.html)
-- Direct VNC connection: `vnc://localhost:5900` (for VNC clients)
-
-## Screen size
-
-Environment variables `WIDTH` and `HEIGHT` can be used to set the screen size. For example:
+#### 3. Set up environment variables
 
 ```bash
-docker run \
-    -e ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY \
-    -v $HOME/.anthropic:/home/computeruse/.anthropic \
-    -p 5900:5900 \
-    -p 8501:8501 \
-    -p 6080:6080 \
-    -p 8080:8080 \
-    -e WIDTH=1920 \
-    -e HEIGHT=1080 \
-    -it ghcr.io/anthropics/anthropic-quickstarts:computer-use-demo-latest
+# Add to your ~/.zshrc or ~/.bashrc
+export ANTHROPIC_API_KEY="your-api-key-here"
+
+# Reload your shell
+source ~/.zshrc  # or source ~/.bashrc
 ```
 
-We do not recommend sending screenshots in resolutions above [XGA/WXGA](https://en.wikipedia.org/wiki/Display_resolution_standards#XGA) to avoid issues related to [image resizing](https://docs.claude.com/en/docs/build-with-claude/vision#evaluate-image-size).
-Relying on the image resizing behavior in the API will result in lower model accuracy and slower performance than implementing scaling in your tools directly. The `computer` tool implementation in this project demonstrates how to scale both images and coordinates from higher resolutions to the suggested resolutions.
+### Option 2: Docker Installation (Recommended)
 
-When implementing computer use yourself, we recommend using XGA resolution (1024x768):
+#### 1. Clone the repository
 
-- For higher resolutions: Scale the image down to XGA and let the model interact with this scaled version, then map the coordinates back to the original resolution proportionally.
-- For lower resolutions or smaller devices (e.g. mobile devices): Add black padding around the display area until it reaches 1024x768.
+```bash
+git clone <your-repo-url>
+cd computer-use-demo
+```
+
+#### 2. Set your API key
+
+```bash
+export ANTHROPIC_API_KEY="your-api-key-here"
+```
+
+#### 3. Start with Docker Compose
+
+```bash
+docker-compose up -d
+```
+
+#### 4. Access the application
+
+- Frontend: http://localhost:8080
+- Backend API: http://localhost:8000
+- VNC Viewer: http://localhost:6080
+
+**For detailed Docker instructions, see [DOCKER_INSTALLATION.md](DOCKER_INSTALLATION.md)**
+
+## Running the Application
+
+### Option 1: Quick Start (Recommended)
+
+```bash
+# Terminal 1: Start the backend
+uvicorn computer_use_demo.fastapi_app:app --reload --host 0.0.0.0 --port 8000
+
+# Terminal 2: Start the frontend server
+python serve_frontend.py
+
+# Open browser to: http://localhost:3000
+```
+
+### Option 2: Development Mode
+
+```bash
+# Backend with auto-reload
+uvicorn computer_use_demo.fastapi_app:app --reload --port 8000
+
+# Frontend (any HTTP server)
+python -m http.server 3000
+```
+
+## Usage
+
+### Creating a Session
+
+1. Open http://localhost:3000 in your browser
+2. A new session is automatically created on page load
+3. Start chatting with Claude
+
+### Loading Previous Sessions
+
+1. Check the left sidebar for "Chat History"
+2. Click any session to load its conversation
+3. Continue the conversation or start a new one
+
+### Deleting Sessions
+
+1. Hover over a session in the history
+2. Click the red "Delete" button
+3. Confirm deletion
+
+### Using the VNC Desktop
+
+1. The VNC viewer appears on the right side
+2. Claude can interact with the desktop using computer use tools
+3. You can see real-time desktop changes
+
+## API Endpoints
+
+### REST API
+
+- `POST /sessions` - Create a new session
+- `GET /sessions` - List all active sessions
+- `GET /sessions/{session_id}` - Get session details
+- `GET /sessions/{session_id}/messages` - Get session messages
+- `PUT /sessions/{session_id}` - Update session configuration
+- `DELETE /sessions/{session_id}` - Delete a session
+- `GET /health` - Health check
+
+### WebSocket
+
+- `WS /sessions/{session_id}/stream` - Real-time message streaming
+
+## Database Schema
+
+### Sessions Table
+- `id` - Unique session identifier
+- `api_key` - Encrypted Anthropic API key
+- `provider` - AI provider (anthropic/bedrock/vertex)
+- `model` - Model name
+- `created_at` - Session creation timestamp
+- `last_activity` - Last message timestamp
+- `is_active` - Session status
+
+### Messages Table
+- `id` - Message ID
+- `session_id` - Foreign key to sessions
+- `role` - Message role (user/assistant)
+- `content` - Message content (JSON)
+- `created_at` - Message timestamp
+
+### Tool Executions Table
+- `id` - Execution ID
+- `session_id` - Foreign key to sessions
+- `tool_use_id` - Tool use identifier
+- `tool_name` - Name of the tool
+- `output` - Tool output
+- `error` - Error message (if any)
+- `base64_image` - Screenshot data (if applicable)
+
+## Configuration
+
+### Model Settings
+
+Edit `computer_use_demo/streamlit.py` to modify:
+- Available models
+- Default output tokens
+- Tool versions
+- Thinking budget
+
+### Database Location
+
+The SQLite database is created at `./computer_use_demo.db` by default.
+
+### Encryption Key
+
+The encryption key is auto-generated at `./.encryption_key` on first run.
+
+## Troubleshooting
+
+### "Invalid API Key" Error
+
+```bash
+# Verify your API key is set
+echo $ANTHROPIC_API_KEY
+
+# If empty, set it:
+export ANTHROPIC_API_KEY="your-key-here"
+```
+
+### WebSocket Connection Failed
+
+- Ensure the backend is running on port 8000
+- Check firewall settings
+- Verify CORS is enabled
+
+### Chat History Not Loading
+
+- Check database file exists: `ls computer_use_demo.db`
+- Verify database permissions
+- Check backend logs for errors
+
+### VNC Not Showing
+
+- Ensure VNC server is running on port 5900
+- Check noVNC is accessible on port 6080
+- Verify DISPLAY environment variable
 
 ## Development
 
+### Running Tests
+
 ```bash
-./setup.sh  # configure venv, install development dependencies, and install pre-commit hooks
-docker build . -t computer-use-demo:local  # manually build the docker image (optional)
-export ANTHROPIC_API_KEY=%your_api_key%
-docker run \
-    -e ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY \
-    -v $(pwd)/computer_use_demo:/home/computeruse/computer_use_demo/ `# mount local python module for development` \
-    -v $HOME/.anthropic:/home/computeruse/.anthropic \
-    -p 5900:5900 \
-    -p 8501:8501 \
-    -p 6080:6080 \
-    -p 8080:8080 \
-    -it computer-use-demo:local  # can also use ghcr.io/anthropics/anthropic-quickstarts:computer-use-demo-latest
+pytest tests/
 ```
 
-The docker run command above mounts the repo inside the docker image, such that you can edit files from the host. Streamlit is already configured with auto reloading.
+### Code Formatting
+
+```bash
+ruff check .
+ruff format .
+```
+
+### Database Inspection
+
+```bash
+python check_database.py
+```
+
+## Security Notes
+
+- API keys are encrypted at rest using Fernet encryption
+- Encryption key is stored in `.encryption_key` (keep secure!)
+- Add `.encryption_key` to `.gitignore`
+- Never commit `computer_use_demo.db` to version control
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
+
+## License
+
+See LICENSE file for details.
+
+## Support
+
+For issues and questions:
+- Check the troubleshooting section
+- Review backend logs: `uvicorn` output
+- Check browser console for frontend errors
+
+## Acknowledgments
+
+Built on top of Anthropic's computer use demo, enhanced with:
+- FastAPI backend
+- Persistent storage
+- Modern web UI
+- Session management
+
+
+# File Descriptions
+
+## Core Application Files
+
+### `computer_use_demo/fastapi_app.py`
+**Main backend application**
+- FastAPI server with WebSocket support
+- REST API endpoints for session management
+- WebSocket handler for real-time message streaming
+- Database integration for persistent storage
+- Handles Claude API interactions through sampling loop
+
+**Key Components:**
+- Session CRUD operations
+- Message history retrieval
+- WebSocket streaming with callbacks
+- Tool execution tracking
+- VNC connection info endpoints
+
+### `computer_use_demo/loop.py`
+**Claude API sampling loop**
+- Manages the agentic loop for Claude interactions
+- Handles tool use and responses
+- Implements prompt caching for efficiency
+- Supports multiple AI providers (Anthropic, Bedrock, Vertex)
+- Processes tool results and manages conversation flow
+
+**Key Functions:**
+- `sampling_loop()` - Main async loop for AI interactions
+- `_response_to_params()` - Converts API responses to parameters
+- `_inject_prompt_caching()` - Optimizes API calls with caching
+- `_make_api_tool_result()` - Formats tool results for API
+
+### `computer_use_demo/database.py`
+**Database models and setup**
+- SQLAlchemy ORM models
+- Database initialization
+- Session management
+
+**Models:**
+- `Session` - Chat session metadata
+- `Message` - Individual messages in conversations
+- `ToolExecution` - Tool use history and results
+
+### `computer_use_demo/encryption.py`
+**API key encryption**
+- Fernet symmetric encryption
+- Secure key generation and storage
+- Encrypt/decrypt functions for API keys
+
+### `computer_use_demo/vnc_manager.py`
+**VNC connection management**
+- Detects VNC server configuration
+- Provides connection URLs for noVNC
+- Manages display environment variables
+
+### `computer_use_demo/streamlit.py`
+**Model configurations**
+- Model definitions and capabilities
+- Default token limits
+- Tool version mappings
+- Provider-specific settings
+
+**Note:** Originally from Streamlit version, reused for configuration
+
+### `frontend.html`
+**Web user interface**
+- Single-page application
+- WebSocket client for real-time communication
+- Session history sidebar
+- VNC viewer integration
+- Message display and input
+
+**Features:**
+- Auto-connect on page load
+- Session switching
+- Delete sessions
+- Real-time message streaming
+- Tool result display with images
+
+### `serve_frontend.py`
+**Simple HTTP server for frontend**
+- Serves frontend.html on port 3000
+- CORS enabled for development
+- Minimal dependencies
+
+## Tool Files
+
+### `computer_use_demo/tools/base.py`
+Base classes and types for tools
+
+### `computer_use_demo/tools/bash.py`
+Bash command execution tool
+
+### `computer_use_demo/tools/computer.py`
+Computer control tool (mouse, keyboard, screenshots)
+
+### `computer_use_demo/tools/edit.py`
+File editing tool
+
+### `computer_use_demo/tools/collection.py`
+Tool collection management
+
+### `computer_use_demo/tools/run.py`
+Tool execution runner
+
+## Utility Files
+
+### `check_database.py`
+**Database inspection utility**
+- Lists all sessions
+- Shows message counts
+- Displays tool executions
+- Useful for debugging
+
+### `start.sh`
+**Application startup script**
+- Checks for API key
+- Installs dependencies if needed
+- Starts backend and frontend
+- Handles graceful shutdown
+
+## Configuration Files
+
+### `pyproject.toml`
+Python project configuration and dependencies
+
+### `ruff.toml`
+Code linting and formatting rules
+
+### `computer_use_demo/requirements.txt`
+Python package dependencies
+
+### `.gitignore`
+Git ignore patterns
+- Database files
+- Encryption keys
+- Python cache
+- Virtual environments
+
+### `.encryption_key`
+**Auto-generated encryption key**
+- Used for API key encryption
+- Created on first run
+- Must be kept secure
+- Never commit to version control
+
+## Database Files
+
+### `computer_use_demo.db`
+**SQLite database**
+- Auto-created on first run
+- Stores all sessions, messages, and tool executions
+- Can be backed up/restored
+- Never commit to version control
+
+## Docker Files (Optional)
+
+### `Dockerfile`
+Docker container configuration for full application
+
+### `Dockerfile.fastapi`
+Docker container for FastAPI backend only
+
+### `docker-compose.yml`
+Multi-container Docker setup
+
+### `run_docker.sh`
+Docker startup script
+
+## Test Files
+
+### `tests/`
+Test suite for the application
+- `conftest.py` - Test configuration
+- `loop_test.py` - Sampling loop tests
+- `streamlit_test.py` - Streamlit component tests
+- `tools/` - Tool-specific tests
+
+## Documentation Files
+
+### `README.md`
+Original project README
+
+### `README_SETUP.md`
+Comprehensive setup and usage guide (this project)
+
+### `FILE_DESCRIPTIONS.md`
+This file - detailed file descriptions
+
+### `CONTRIBUTING.md`
+Contribution guidelines
+
+### `LICENSE`
+Project license
+
+## Unused/Legacy Files
+
+These files are from the original Streamlit version and may not be actively used:
+
+### `DOCKER_QUICK_START.md`
+Docker quick start guide (for original version)
+
+### `DOCKER_SETUP.md`
+Detailed Docker setup (for original version)
+
+### `setup.sh`
+Original setup script (may be outdated)
+
+### `dev-requirements.txt`
+Development dependencies (may be outdated)
+
+## File Dependencies
+
+```
+fastapi_app.py
+├── database.py (models)
+├── encryption.py (API key security)
+├── loop.py (Claude API)
+├── streamlit.py (model configs)
+├── vnc_manager.py (VNC info)
+└── tools/ (computer use tools)
+
+frontend.html
+└── (standalone, no dependencies)
+
+loop.py
+├── tools/ (tool execution)
+└── anthropic SDK
+
+database.py
+└── sqlalchemy
+
+encryption.py
+└── cryptography (Fernet)
+```
+
+## Import Graph
+
+```
+fastapi_app.py imports:
+  - database (Session, Message, ToolExecution, get_db, init_db)
+  - encryption (decrypt_api_key, encrypt_api_key)
+  - loop (APIProvider, sampling_loop)
+  - streamlit (MODEL_TO_MODEL_CONF, PROVIDER_TO_DEFAULT_MODEL_NAME)
+  - tools (ToolResult)
+  - vnc_manager (get_vnc_info)
+
+loop.py imports:
+  - tools (TOOL_GROUPS_BY_VERSION, ToolCollection, ToolResult, ToolVersion)
+  - anthropic (API classes and types)
+
+database.py imports:
+  - sqlalchemy (ORM)
+
+encryption.py imports:
+  - cryptography.fernet (Fernet)
+
+vnc_manager.py imports:
+  - os (environment variables)
+```
+
