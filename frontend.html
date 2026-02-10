@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Computer Use Demo - Frontend</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .container {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #2563eb;
+            color: white;
+            padding: 16px 20px;
+            flex-shrink: 0;
+        }
+        
+        .header h1 {
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+        
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            background: rgba(255,255,255,0.2);
+        }
+        
+        .status.connected {
+            background: #10b981;
+        }
+        
+        .main {
+            display: grid;
+            grid-template-columns: 280px 1fr 1fr;
+            flex: 1;
+            overflow: hidden;
+            min-height: 0;
+        }
+        
+        .sidebar {
+            border-right: 1px solid #e5e7eb;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .session-list {
+            margin-top: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .session-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #f9fafb;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .session-item:hover {
+            background: #f3f4f6;
+            border-color: #e5e7eb;
+        }
+        
+        .session-item.active {
+            background: #dbeafe;
+            border-color: #2563eb;
+        }
+        
+        .session-content {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .session-delete {
+            padding: 4px 8px;
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            flex-shrink: 0;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        
+        .session-item:hover .session-delete {
+            opacity: 1;
+        }
+        
+        .session-delete:hover {
+            background: #dc2626;
+        }
+        
+        .session-preview {
+            font-size: 13px;
+            color: #374151;
+            margin-bottom: 4px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .session-time {
+            font-size: 11px;
+            color: #6b7280;
+        }
+        
+        .chat-area {
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #e5e7eb;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .vnc-area {
+            display: flex;
+            flex-direction: column;
+            background: #1f2937;
+        }
+        
+        .vnc-header {
+            background: #374151;
+            color: white;
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: 500;
+            border-bottom: 1px solid #4b5563;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .vnc-header button {
+            padding: 6px 12px;
+            font-size: 12px;
+            background: #4b5563;
+            border: 1px solid #6b7280;
+        }
+        
+        .vnc-header button:hover {
+            background: #6b7280;
+        }
+        
+        .vnc-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .vnc-container iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        
+        .vnc-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #9ca3af;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            max-height: 100%;
+        }
+        
+        .message {
+            margin-bottom: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            max-width: 80%;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        
+        .message.user {
+            background: #dbeafe;
+            margin-left: auto;
+        }
+        
+        .message.assistant {
+            background: #f3f4f6;
+        }
+        
+        .message.tool {
+            background: #fef3c7;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        
+        .message.system {
+            background: #e0e7ff;
+            font-size: 12px;
+            text-align: center;
+            max-width: 60%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .message .role {
+            font-weight: 600;
+            margin-bottom: 4px;
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #6b7280;
+        }
+        
+        .input-area {
+            border-top: 1px solid #e5e7eb;
+            padding: 20px;
+            background: white;
+            position: sticky;
+            bottom: 0;
+            z-index: 10;
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        input[type="text"], textarea {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        button {
+            padding: 12px 24px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        button:hover {
+            background: #1d4ed8;
+        }
+        
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+        }
+        
+        .session-info {
+            background: #f9fafb;
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 16px;
+            font-size: 12px;
+        }
+        
+        .session-info div {
+            margin-bottom: 4px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #6b7280;
+        }
+        
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+        }
+        
+        .tool-image {
+            max-width: 100%;
+            margin-top: 8px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Computer Use Demo</h1>
+            <span class="status" id="status">Disconnected</span>
+        </div>
+        
+        <div class="main">
+            <div class="sidebar">
+                <h3 style="margin-bottom: 16px;">Current Session</h3>
+                
+                <div class="session-info" id="sessionInfo">
+                    <div style="margin-bottom: 8px;"><strong>Status:</strong> <span id="sessionStatus">Connecting...</span></div>
+                    <div style="margin-bottom: 4px;"><strong>ID:</strong> <span id="sessionId">-</span></div>
+                    <div style="margin-bottom: 4px;"><strong>Model:</strong> <span id="sessionModel">claude-sonnet-4-5-20250929</span></div>
+                    <div style="margin-bottom: 4px;"><strong>Provider:</strong> <span id="sessionProvider">anthropic</span></div>
+                </div>
+                
+                <button id="newSessionBtn" onclick="createNewSession()" style="margin-top: 12px; width: 100%;">New Session</button>
+                
+                <h3 style="margin-top: 24px; margin-bottom: 12px;">Chat History</h3>
+                <div class="session-list" id="sessionList">
+                    <div style="text-align: center; color: #6b7280; font-size: 12px;">Loading...</div>
+                </div>
+            </div>
+            
+            <div class="chat-area">
+                <div class="messages" id="messages">
+                    <div class="loading">Create a session to start chatting</div>
+                </div>
+                
+                <div class="input-area">
+                    <div class="input-group">
+                        <input type="text" id="messageInput" placeholder="Type a message..." disabled>
+                        <button id="sendBtn" onclick="sendMessage()" disabled>Send</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="vnc-area">
+                <div class="vnc-header">
+                    <span>Virtual Desktop (VNC)</span>
+                    <button onclick="openVNCNewTab()" style="display: none;" id="vncNewTabBtn">Open in New Tab</button>
+                </div>
+                <div class="vnc-container" id="vncContainer">
+                    <div class="vnc-placeholder">
+                        <div>
+                            <p style="font-size: 16px; margin-bottom: 8px;">🖥️ Virtual Desktop</p>
+                            <p style="font-size: 14px;">VNC viewer will appear here when connected</p>
+                            <p style="font-size: 12px; margin-top: 12px; color: #6b7280;">
+                                Make sure the VNC server is running on port 6080
+                            </p>
+                            <p style="font-size: 12px; margin-top: 8px; color: #6b7280;">
+                                Direct VNC: <code>vnc://localhost:5900</code>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSessionId = null;
+        let ws = null;
+        let vncConnected = false;
+
+        async function loadSessionHistory() {
+            try {
+                const response = await fetch('http://localhost:8000/sessions');
+                if (response.ok) {
+                    const sessions = await response.json();
+                    displaySessionHistory(sessions);
+                }
+            } catch (error) {
+                console.error('Error loading session history:', error);
+            }
+        }
+
+        function displaySessionHistory(sessions) {
+            const sessionList = document.getElementById('sessionList');
+            
+            if (sessions.length === 0) {
+                sessionList.innerHTML = '<div style="text-align: center; color: #6b7280; font-size: 12px;">No previous sessions</div>';
+                return;
+            }
+            
+            sessionList.innerHTML = '';
+            sessions.forEach(session => {
+                const item = document.createElement('div');
+                item.className = 'session-item';
+                if (session.session_id === currentSessionId) {
+                    item.classList.add('active');
+                }
+                
+                const content = document.createElement('div');
+                content.className = 'session-content';
+                
+                const preview = document.createElement('div');
+                preview.className = 'session-preview';
+                preview.textContent = session.preview;
+                
+                const time = document.createElement('div');
+                time.className = 'session-time';
+                time.textContent = new Date(session.last_activity).toLocaleString();
+                
+                content.appendChild(preview);
+                content.appendChild(time);
+                content.onclick = () => loadSession(session.session_id);
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'session-delete';
+                deleteBtn.textContent = 'Delete';
+                deleteBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deleteSession(session.session_id);
+                };
+                
+                item.appendChild(content);
+                item.appendChild(deleteBtn);
+                
+                sessionList.appendChild(item);
+            });
+        }
+
+        async function deleteSession(sessionId) {
+            if (!confirm('Delete this session?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`http://localhost:8000/sessions/${sessionId}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    // If we deleted the current session, create a new one
+                    if (sessionId === currentSessionId) {
+                        await createSession();
+                    } else {
+                        // Just reload the session list
+                        loadSessionHistory();
+                    }
+                } else {
+                    console.error('Failed to delete session');
+                }
+            } catch (error) {
+                console.error('Error deleting session:', error);
+            }
+        }
+
+        async function loadSession(sessionId) {
+            try {
+                // Close existing websocket
+                if (ws) {
+                    ws.close();
+                }
+                
+                currentSessionId = sessionId;
+                
+                // Get session details
+                const sessionResponse = await fetch(`http://localhost:8000/sessions/${sessionId}`);
+                if (!sessionResponse.ok) {
+                    throw new Error('Session not found');
+                }
+                const sessionData = await sessionResponse.json();
+                
+                // Update UI
+                document.getElementById('sessionId').textContent = sessionId.substring(0, 8) + '...';
+                document.getElementById('sessionModel').textContent = sessionData.model;
+                document.getElementById('sessionProvider').textContent = sessionData.provider;
+                document.getElementById('sessionStatus').textContent = 'Connected';
+                
+                // Load messages
+                const messagesResponse = await fetch(`http://localhost:8000/sessions/${sessionId}/messages`);
+                if (messagesResponse.ok) {
+                    const data = await messagesResponse.json();
+                    displayMessages(data.messages);
+                }
+                
+                // Connect WebSocket
+                connectWebSocket();
+                
+                // Update session list
+                loadSessionHistory();
+                
+                updateStatus('Connected', true);
+            } catch (error) {
+                console.error('Error loading session:', error);
+                addMessage('error', 'Failed to load session: ' + error.message);
+            }
+        }
+
+        function displayMessages(messages) {
+            const messagesDiv = document.getElementById('messages');
+            messagesDiv.innerHTML = '';
+            
+            messages.forEach(msg => {
+                if (msg.role === 'user') {
+                    const text = msg.content[0]?.text || '';
+                    addMessage('user', text);
+                } else if (msg.role === 'assistant') {
+                    msg.content.forEach(block => {
+                        if (block.type === 'text') {
+                            addMessage('assistant', block.text);
+                        } else if (block.type === 'tool_use') {
+                            addMessage('tool', `Tool: ${block.name}\nInput: ${JSON.stringify(block.input, null, 2)}`);
+                        }
+                    });
+                }
+            });
+        }
+
+        async function createNewSession() {
+            await createSession();
+        }
+
+        async function createSession() {
+            const provider = 'anthropic';
+            const model = 'claude-sonnet-4-5-20250929';
+
+            document.getElementById('sessionStatus').textContent = 'Connecting...';
+
+            try {
+                const response = await fetch('http://localhost:8000/sessions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        provider, 
+                        model
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    currentSessionId = data.session_id;
+                    
+                    document.getElementById('sessionId').textContent = currentSessionId.substring(0, 8) + '...';
+                    document.getElementById('sessionModel').textContent = data.model;
+                    document.getElementById('sessionProvider').textContent = data.provider;
+                    document.getElementById('sessionStatus').textContent = 'Connected';
+                    
+                    document.getElementById('messageInput').disabled = false;
+                    document.getElementById('sendBtn').disabled = false;
+                    
+                    document.getElementById('messages').innerHTML = '';
+                    
+                    // Connect WebSocket
+                    connectWebSocket();
+                    
+                    // Connect VNC with shared display URL
+                    if (data.novnc_url) {
+                        connectVNC(data.novnc_url);
+                    }
+                    
+                    // Reload session history
+                    loadSessionHistory();
+                    
+                    updateStatus('Connected', true);
+                } else {
+                    const error = await response.json();
+                    document.getElementById('sessionStatus').textContent = 'Error';
+                    addMessage('error', 'Failed to create session: ' + error.detail);
+                }
+            } catch (error) {
+                document.getElementById('sessionStatus').textContent = 'Error';
+                addMessage('error', 'Error creating session: ' + error.message);
+            }
+        }
+
+        function connectVNC(novncUrl) {
+            const vncContainer = document.getElementById('vncContainer');
+            
+            // Create iframe for noVNC with session-specific URL
+            const iframe = document.createElement('iframe');
+            iframe.src = novncUrl || 'http://localhost:6080/vnc.html?autoconnect=true&resize=scale';
+            iframe.style.width = '100%';
+            iframe.style.height = '100%';
+            iframe.style.border = 'none';
+            
+            // Clear placeholder and add iframe
+            vncContainer.innerHTML = '';
+            vncContainer.appendChild(iframe);
+            
+            // Show "Open in New Tab" button
+            document.getElementById('vncNewTabBtn').style.display = 'block';
+            
+            vncConnected = true;
+            console.log('VNC viewer loaded');
+        }
+
+        function openVNCNewTab() {
+            window.open('http://localhost:6080/vnc.html?autoconnect=true&resize=scale', '_blank');
+        }
+
+        function connectWebSocket() {
+            ws = new WebSocket(`ws://localhost:8000/sessions/${currentSessionId}/stream`);
+            
+            ws.onopen = () => {
+                console.log('WebSocket connected');
+                updateStatus('Connected (WebSocket)', true);
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleWebSocketMessage(data);
+            };
+            
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                updateStatus('Error', false);
+            };
+            
+            ws.onclose = () => {
+                console.log('WebSocket closed');
+                updateStatus('Disconnected', false);
+            };
+        }
+
+        function handleWebSocketMessage(data) {
+            const messagesDiv = document.getElementById('messages');
+            
+            switch (data.type) {
+                case 'connected':
+                    console.log('Connected to session:', data.session_id);
+                    break;
+                    
+                case 'message_received':
+                    console.log('Message received by server');
+                    break;
+                    
+                case 'processing_start':
+                    addMessage('system', 'Processing...');
+                    break;
+                    
+                case 'agent_output':
+                    if (data.content.type === 'text') {
+                        addMessage('assistant', data.content.text);
+                    } else if (data.content.type === 'tool_use') {
+                        addMessage('tool', `Tool: ${data.content.name}\nInput: ${JSON.stringify(data.content.input, null, 2)}`);
+                    }
+                    break;
+                    
+                case 'tool_result':
+                    let toolMsg = `Tool Result (${data.tool_id}):\n`;
+                    if (data.output) toolMsg += data.output;
+                    if (data.error) toolMsg += `\nError: ${data.error}`;
+                    addMessage('tool', toolMsg);
+                    
+                    if (data.has_image && data.base64_image) {
+                        const img = document.createElement('img');
+                        img.src = 'data:image/png;base64,' + data.base64_image;
+                        img.className = 'tool-image';
+                        messagesDiv.lastChild.appendChild(img);
+                    }
+                    break;
+                    
+                case 'processing_complete':
+                    console.log('Processing complete');
+                    break;
+                    
+                case 'error':
+                    addMessage('error', 'Error: ' + data.message);
+                    break;
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const content = input.value.trim();
+            
+            if (!content || !ws || ws.readyState !== WebSocket.OPEN) {
+                return;
+            }
+            
+            addMessage('user', content);
+            
+            ws.send(JSON.stringify({
+                type: 'message',
+                content: content
+            }));
+            
+            input.value = '';
+        }
+
+        function addMessage(role, content) {
+            const messagesDiv = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            
+            const roleDiv = document.createElement('div');
+            roleDiv.className = 'role';
+            roleDiv.textContent = role;
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.textContent = content;
+            
+            messageDiv.appendChild(roleDiv);
+            messageDiv.appendChild(contentDiv);
+            messagesDiv.appendChild(messageDiv);
+            
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function updateStatus(text, connected) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = text;
+            statusEl.className = 'status' + (connected ? ' connected' : '');
+        }
+
+        // Allow Enter key to send message
+        document.getElementById('messageInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Auto-create session on page load
+        window.addEventListener('load', () => {
+            loadSessionHistory();
+            createSession();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  fastapi-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.fastapi
+    ports:
+      - "8000:8000"  # FastAPI API
+      - "8080:8080"  # Frontend
+      - "5900:5900"  # VNC
+      - "6080:6080"  # noVNC web interface
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - API_PROVIDER=${API_PROVIDER:-anthropic}
+      - WIDTH=${WIDTH:-1024}
+      - HEIGHT=${HEIGHT:-768}
+      - DISPLAY=:1
+      - DISPLAY_NUM=1
+      - VNC_PORT=5900
+      - NOVNC_PORT=6080
+    volumes:
+      - ./computer_use_demo:/home/computeruse/computer_use_demo
+      - ./frontend.html:/home/computeruse/frontend.html
+      - ./computer_use_demo.db:/home/computeruse/computer_use_demo.db
+      - ~/.anthropic:/home/computeruse/.anthropic
+    stdin_open: true
+    tty: true
+

@@ -1,0 +1,10 @@
+.venv
+.ruff_cache
+__pycache__
+.pytest_cache
+computer_use_demo.db
+.encryption_key
+*.pyc
+.DS_Store
+.env
+.env.local
