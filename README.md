@@ -1,4 +1,5 @@
-# Computer Use Demo - FastAPI + Frontend
+# Author: Alya almsouti
+Video Link: https://www.loom.com/share/f788e6608bf548ec88b034c86f1c9172 
 
 ## Architecture
 
